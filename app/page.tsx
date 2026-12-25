@@ -17,8 +17,8 @@ export default function Home() {
         </p>
         <p className="text-velaro-muted text-sm">
           Fotograaf?{' '}
-          <Link href="/admin" className="text-velaro-gold hover:opacity-80 transition-opacity">
-            Ga naar het beheer →
+          <Link href="/photographer" className="text-velaro-gold hover:opacity-80 transition-opacity">
+            Log in
           </Link>
         </p>
       </div>

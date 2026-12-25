@@ -6,15 +6,21 @@ import { getAuthenticatedPhotographerIdFromRequest } from '@/lib/auth';
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(req: NextRequest, { params }: Params) {
+  const photographerId = getAuthenticatedPhotographerIdFromRequest(req);
+  if (!photographerId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { id } = await params;
 
   try {
     const shoot = await getShoot(Number(id));
-    if (!shoot) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 });
+    if (!shoot || shoot.photographerId !== photographerId) {
+      return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 });
+    }
 
-    // Gallery clients get shoot without password
-    const { password: _, ...public_ } = shoot;
-    return NextResponse.json(public_);
+    const { password: _, ...rest } = shoot;
+    return NextResponse.json(rest);
   } catch (err) {
     console.error('GET /api/shoots/[id] failed:', err);
     return NextResponse.json({ error: 'Kon shoot niet ophalen.' }, { status: 500 });
@@ -36,8 +42,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
       return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 });
     }
 
-    const updated = await updateShoot(Number(id), body);
-    return NextResponse.json(updated);
+    const { shared, ...patch } = body;
+    if (shared && !existing.sharedAt) patch.sharedAt = new Date().toISOString();
+
+    const updated = await updateShoot(Number(id), patch);
+    if (!updated) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 });
+    const { password: _, ...rest } = updated;
+    return NextResponse.json(rest);
   } catch (err) {
     console.error('PUT /api/shoots/[id] failed:', err);
     return NextResponse.json({ error: 'Opslaan mislukt. Probeer het opnieuw.' }, { status: 500 });

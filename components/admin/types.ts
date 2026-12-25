@@ -1,11 +1,8 @@
-import type { Shoot, Album } from '@/lib/types';
+import type { Shoot as StoredShoot, Album } from '@/lib/types';
 
-export type View = 'auth' | 'dashboard' | 'detail' | 'new' | 'settings';
+export type View = 'auth' | 'dashboard' | 'detail';
 
-export interface AdminState {
-  view: View;
-  shoots: Shoot[];
-  currentShoot: Shoot | null;
-}
+/** Zoals de API een shoot teruggeeft: zonder wachtwoord. */
+export type Shoot = Omit<StoredShoot, 'password'>;
 
-export type { Shoot, Album };
+export type { Album };
