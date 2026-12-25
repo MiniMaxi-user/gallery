@@ -64,3 +64,29 @@
     background-color: rgba(0, 0, 0, 0.52);
   }
 }
+
+@layer components {
+  /* Knoppen en velden van het vernieuwde design */
+  .knop {
+    @apply inline-flex items-center justify-center min-h-[46px] px-5 rounded border border-line text-white text-[15px] font-medium transition-colors hover:border-white/60 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .knop-goud {
+    @apply inline-flex items-center justify-center min-h-[46px] px-5 rounded border border-velaro-gold bg-velaro-gold text-velaro-bg text-[15px] font-semibold transition-colors hover:bg-velaro-light hover:border-velaro-light disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .veld {
+    @apply w-full h-12 px-3.5 rounded border border-line/80 bg-velaro-bg text-white text-base outline-none focus:border-velaro-gold;
+    color-scheme: dark;
+  }
+  .veld-label {
+    @apply flex flex-col gap-1.5 text-sm text-soft;
+  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+@layer base {
+  :is(button, a, input, select, label):focus-visible {
+    outline: 2px solid #F2E5B0;
+    outline-offset: 2px;
+  }
+}

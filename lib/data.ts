@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Album, Shoot, PhotographerUser } from './types';
 
@@ -28,6 +29,9 @@ interface ShootRow {
   selections: string[];
   selection_submitted: boolean;
   status: string | null;
+  share_token?: string;
+  shared_at?: string | null;
+  photo_names?: Record<string, string>;
 }
 
 interface PhotographerRow {
@@ -54,6 +58,9 @@ function mapShoot(row: ShootRow): Shoot {
     selections:         row.selections ?? [],
     selectionSubmitted: row.selection_submitted,
     status:             (row.status as 'klaar' | null) ?? undefined,
+    shareToken:         row.share_token,
+    sharedAt:           row.shared_at ?? undefined,
+    photoNames:         row.photo_names ?? {},
   };
 }
 
@@ -86,12 +93,30 @@ export async function getShoot(id: number): Promise<Shoot | undefined> {
   return data ? mapShoot(data as ShootRow) : undefined;
 }
 
+export async function getShootByToken(token: string): Promise<Shoot | undefined> {
+  const { data, error } = await db().from('shoots').select('*').eq('share_token', token).maybeSingle();
+  if (error) throw error;
+  return data ? mapShoot(data as ShootRow) : undefined;
+}
+
+// Slaat de keuze op en sluit daarmee de link. De voorwaarden staan in de query
+// zelf, zodat twee gelijktijdige verzendingen elkaar niet kunnen overschrijven.
+export async function submitSelection(token: string, selections: string[]): Promise<boolean> {
+  const { data, error } = await db()
+    .from('shoots')
+    .update({ selections, selection_submitted: true })
+    .eq('share_token', token)
+    .eq('selection_submitted', false)
+    .is('status', null)
+    .select('id');
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
 export async function createShoot(photographerId: string, input: {
   name: string;
   date: string;
   clientName: string;
-  clientEmail: string;
-  password: string;
 }): Promise<Shoot> {
   const { data, error } = await db()
     .from('shoots')
@@ -100,8 +125,10 @@ export async function createShoot(photographerId: string, input: {
       name:            input.name,
       date:            input.date || null,
       client_name:     input.clientName,
-      client_email:    input.clientEmail,
-      password:        input.password,
+      // Verplichte kolommen uit de oude inlogmethode. Het willekeurige wachtwoord
+      // voorkomt dat de oude login met een leeg wachtwoord zou werken.
+      client_email:    '',
+      password:        randomUUID(),
     })
     .select('*')
     .single();
@@ -113,27 +140,27 @@ export async function updateShoot(id: number, patch: Partial<{
   name: string;
   date: string;
   clientName: string;
-  clientEmail: string;
-  password: string;
   photos: string[];
   coverPhoto: string | null;
   albums: Album[];
   selections: string[];
   selectionSubmitted: boolean;
   status: string | null;
+  sharedAt: string;
+  photoNames: Record<string, string>;
 }>): Promise<Shoot | undefined> {
   const row: Record<string, unknown> = {};
   if (patch.name !== undefined)               row.name                 = patch.name;
   if (patch.date !== undefined)                row.date                 = patch.date || null;
   if (patch.clientName !== undefined)          row.client_name          = patch.clientName;
-  if (patch.clientEmail !== undefined)         row.client_email         = patch.clientEmail;
-  if (patch.password !== undefined)            row.password             = patch.password;
   if (patch.photos !== undefined)              row.photos               = patch.photos;
   if (patch.coverPhoto !== undefined)          row.cover_photo          = patch.coverPhoto;
   if (patch.albums !== undefined)              row.albums               = patch.albums;
   if (patch.selections !== undefined)          row.selections           = patch.selections;
   if (patch.selectionSubmitted !== undefined)  row.selection_submitted  = patch.selectionSubmitted;
   if (patch.status !== undefined)              row.status               = patch.status;
+  if (patch.sharedAt !== undefined)            row.shared_at            = patch.sharedAt;
+  if (patch.photoNames !== undefined)          row.photo_names          = patch.photoNames;
 
   const { data, error } = await db().from('shoots').update(row).eq('id', id).select('*').maybeSingle();
   if (error) throw error;

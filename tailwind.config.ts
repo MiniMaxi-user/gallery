@@ -8,6 +8,8 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        line: '#484B52',
+        soft: '#B4B6BB',
         velaro: {
           DEFAULT: '#D8BD71',
           hover:   '#BEA256',

@@ -1,83 +1,118 @@
 'use client';
 
-import Image from 'next/image';
+import { useState } from 'react';
+import Header from './Header';
+import Dialog from './Dialog';
+import ShootForm from './ShootForm';
 import type { Shoot } from './types';
-import { statusBadge, formatDate } from './utils';
+import { FILTERS, STATUS, STATUS_ORDER, statusOf } from './utils';
+import { formatDateLong, photoName, shootCover } from '@/lib/photos';
 
 interface Props {
-  shoots: Shoot[];
-  onOpen:    (shoot: Shoot) => void;
-  onNew:     () => void;
-  onSettings: () => void;
-  onLogout:  () => void;
+  shoots:           Shoot[];
+  photographerName: string;
+  onOpen:           (shoot: Shoot) => void;
+  onCreated:        (shoot: Shoot) => void;
+  onLogout:         () => void;
 }
 
-export default function Dashboard({ shoots, onOpen, onNew, onSettings, onLogout }: Props) {
+export default function Dashboard({ shoots, photographerName, onOpen, onCreated, onLogout }: Props) {
+  const [filterId, setFilterId] = useState('open');
+  const [creating, setCreating] = useState(false);
+
+  const filter  = FILTERS.find(f => f.id === filterId)!;
+  const visible = shoots
+    .filter(s => filter.statuses.includes(statusOf(s)))
+    .sort((a, b) => STATUS_ORDER.indexOf(statusOf(a)) - STATUS_ORDER.indexOf(statusOf(b)));
+  const featured = visible.find(s => statusOf(s) === 'binnen');
+
   return (
     <div>
-      <nav className="bg-velaro-surf1 border-b border-white/[0.08] px-6 py-4">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Image src="/logo.png" alt="Velaro" width={140} height={32} />
-            <span className="text-[10px] text-velaro-muted tracking-widest uppercase">Beheer</span>
-          </div>
-          <div className="flex gap-3 items-center">
-            <button className="btn-secondary text-xs px-3 py-1.5" onClick={onSettings}>Instellingen</button>
-            <button className="btn-ghost text-xs" onClick={onLogout}>Uitloggen</button>
-          </div>
-        </div>
-      </nav>
-
-      <main className="max-w-4xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="font-serif text-3xl font-light">Shoots</h1>
-          <button className="btn-primary" onClick={onNew}>+ Nieuwe shoot</button>
+      <Header name={photographerName} onLogout={onLogout} />
+      <main className="max-w-[1184px] mx-auto px-4 sm:px-8 pt-10 pb-16 flex flex-col gap-9">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-serif text-5xl">Je shoots</h1>
+          <button className="knop-goud" onClick={() => setCreating(true)}>Nieuwe shoot</button>
         </div>
 
-        {shoots.length === 0 ? (
-          <div className="text-center py-16 text-velaro-muted">
-            <p className="mb-2">Nog geen shoots.</p>
-            <button className="text-velaro-gold underline text-sm hover:opacity-80 transition-opacity" onClick={onNew}>
-              Maak je eerste shoot aan
+        <div role="group" aria-label="Filter shoots op status" className="flex flex-wrap gap-2">
+          {FILTERS.map(f => (
+            <button
+              key={f.id}
+              aria-pressed={f.id === filterId}
+              onClick={() => setFilterId(f.id)}
+              className={`min-h-[44px] px-4 rounded border text-sm font-medium transition-colors ${
+                f.id === filterId ? 'bg-white border-white text-velaro-bg' : 'border-line hover:border-white/60'
+              }`}
+            >
+              {f.label} ({shoots.filter(s => f.statuses.includes(statusOf(s))).length})
             </button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {shoots.map(s => {
-              const b = statusBadge(s);
-              const cover = s.coverPhoto ?? s.photos[0];
-              return (
-                <div
-                  key={s.id}
-                  className="bg-velaro-surf1 rounded-2xl border border-white/[0.08] p-5 cursor-pointer hover:border-white/[0.16] hover:bg-velaro-surf2 transition-all flex gap-4"
-                  onClick={() => onOpen(s)}
-                >
-                  {cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={cover} alt="" className="w-16 h-16 rounded-xl object-cover shrink-0" />
-                  ) : (
-                    <div className="w-16 h-16 rounded-xl bg-white/5 shrink-0" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-3 flex-wrap">
-                      <div>
-                        <p className="font-medium text-white text-lg">{s.name}</p>
-                        <p className="text-xs text-velaro-muted mt-0.5">{s.clientName} · {s.clientEmail}</p>
-                      </div>
-                      <span className={`badge ${b.cls}`}>{b.label}</span>
-                    </div>
-                    <div className="flex gap-5 mt-3 text-xs text-velaro-muted">
-                      <span>Datum: {formatDate(s.date)}</span>
-                      <span>{s.photos.length} foto&apos;s</span>
-                      <span>{s.selections.length} geselecteerd</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          ))}
+        </div>
+
+        {visible.length === 0 && (
+          <p className="py-12 text-soft">
+            {shoots.length === 0 ? 'Je hebt nog geen shoots. Begin met "Nieuwe shoot".' : 'Er zijn nu geen shoots met deze status.'}
+          </p>
         )}
+
+        {featured && <Featured shoot={featured} onOpen={() => onOpen(featured)} />}
+
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-x-5 gap-y-7">
+          {visible.filter(s => s !== featured).map(s => {
+            const status = STATUS[statusOf(s)];
+            return (
+              <button key={s.id} onClick={() => onOpen(s)} className="group text-left flex flex-col gap-3 min-w-0">
+                <Cover url={shootCover(s)} className="w-full aspect-[3/2] rounded group-hover:opacity-90 transition-opacity" />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-[17px] font-medium truncate">{s.name}</span>
+                  <span className="text-sm text-soft">{[s.clientName, formatDateLong(s.date)].filter(Boolean).join(', ')}</span>
+                  <span className={`flex items-center gap-2 text-sm ${status.text}`}>
+                    <span aria-hidden="true" className={`w-2 h-2 rounded-full ${status.dot}`} />{status.label}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </main>
+
+      {creating && (
+        <Dialog title="Nieuwe shoot" onClose={() => setCreating(false)}>
+          <ShootForm onSaved={onCreated} />
+        </Dialog>
+      )}
     </div>
+  );
+}
+
+function Cover({ url, className }: { url?: string; className: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return url ? <img src={url} alt="" loading="lazy" className={`object-cover ${className}`} /> : <span className={`block bg-velaro-surf2 ${className}`} />;
+}
+
+function Featured({ shoot, onOpen }: { shoot: Shoot; onOpen: () => void }) {
+  const total = shoot.selections.length;
+  return (
+    <section className="flex flex-wrap rounded-md overflow-hidden bg-velaro-surf2">
+      <div className="relative flex-1 basis-[340px] min-h-[260px]">
+        <Cover url={shootCover(shoot)} className="absolute inset-0 w-full h-full" />
+      </div>
+      <div className="flex-1 basis-[420px] min-w-0 p-8 flex flex-col justify-center gap-4">
+        <div className="flex flex-col gap-1">
+          <span className="text-velaro-gold font-semibold">Te beoordelen</span>
+          <h2 className="font-serif text-4xl leading-tight">{shoot.name}</h2>
+          <span className="text-soft">{shoot.clientName} koos {total} van de {shoot.photos.length} foto&apos;s</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {shoot.selections.slice(0, 6).map(url => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={url} src={url} alt={photoName(shoot, url)} className="w-[60px] h-[60px] rounded-sm object-cover" />
+          ))}
+          {total > 6 && <span className="pl-2 text-soft">en {total - 6} meer</span>}
+        </div>
+        <button className="knop-goud self-start" onClick={onOpen}>Bekijk selectie</button>
+      </div>
+    </section>
   );
 }

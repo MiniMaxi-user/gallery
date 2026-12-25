@@ -27,7 +27,7 @@ ADMIN_SESSION_SECRET=willekeurige_lange_string_hier  # Shared session secret
 |------|-----------|-------------|
 | **Platform Admin** | `/admin` | `ADMIN_EMAIL` + `ADMIN_PASSWORD` |
 | **Photographer** | `/photographer` | `ADMIN_PASSWORD` only |
-| **Client** | `/gallery/[id]` | Per-shoot email + password |
+| **Client** | `/g/[share_token]` | Unguessable link (UUID), closes after the selection is sent |
 
 ### Managing photographers
 
@@ -36,6 +36,10 @@ From `/admin/dashboard` you can:
 - **Add** a photographer (name + email)
 - **Activate / Deactivate** an account — deactivated accounts are blocked from the platform
 - **Delete** a photographer — permanently removes the account **and all associated galleries and photos**
+
+## Database changes
+
+Run the files in `supabase/migrations/` in the Supabase SQL Editor before deploying. They only add columns, so the previous version keeps working.
 
 ## Local development
 

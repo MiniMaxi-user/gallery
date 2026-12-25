@@ -7,10 +7,14 @@ interface Props {
   alt: string;
   className?: string;
   coverSquare?: boolean;
+  /** Geeft de verhouding (breedte / hoogte) door zodra de foto geladen is. */
+  onRatio?: (ratio: number) => void;
 }
 
-export default function WatermarkedImage({ src, alt, className, coverSquare }: Props) {
+export default function WatermarkedImage({ src, alt, className, coverSquare, onRatio }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const ratioRef  = useRef(onRatio);
+  useEffect(() => { ratioRef.current = onRatio; });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -39,27 +43,37 @@ export default function WatermarkedImage({ src, alt, className, coverSquare }: P
       }
 
       drawWatermark(ctx, canvas.width, canvas.height);
+      ratioRef.current?.(img.naturalWidth / img.naturalHeight);
     }
 
-    const img = new window.Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => render(img);
-    img.onerror = () => {
-      // Server doesn't support CORS preflight — retry without, canvas stays displayable
-      const img2 = new window.Image();
-      img2.onload = () => {
-        try { render(img2); } catch { /* tainted canvas on strict CORS, silently skip */ }
+    function load() {
+      const img = new window.Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => render(img);
+      img.onerror = () => {
+        // Server doesn't support CORS preflight — retry without, canvas stays displayable
+        const img2 = new window.Image();
+        img2.onload = () => {
+          try { render(img2); } catch { /* tainted canvas on strict CORS, silently skip */ }
+        };
+        img2.src = src;
       };
-      img2.src = src;
-    };
-    img.src = src;
+      img.src = src;
+    }
 
-    return () => { cancelled = true; };
+    // Pas laden als de foto bijna in beeld is: een shoot kan honderden foto's hebben.
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { observer.disconnect(); load(); }
+    }, { rootMargin: '600px' });
+    observer.observe(canvas);
+
+    return () => { cancelled = true; observer.disconnect(); };
   }, [src, coverSquare]);
 
   return (
     <canvas
       ref={canvasRef}
+      role="img"
       className={className}
       aria-label={alt}
       onContextMenu={e => e.preventDefault()}
